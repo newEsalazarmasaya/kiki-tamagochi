@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -63,11 +63,20 @@
     <label>Fecha de nacimiento <input id="s-birth" type="date" required></label>
     <label>Llave de API de Claude <input id="s-key" type="password" placeholder="sk-ant-…" autocomplete="off"></label>
     <label>PIN de papá (4 números) <input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
-    <label>Tono de voz de Kiki <input id="s-pitch" type="range" min="0.8" max="2" step="0.1" value="1.5"></label>
-    <div class="row">
-      <button type="button" id="s-test">Probar voz</button>
-      <button type="button" id="s-reset" class="ghost">Borrar memoria</button>
-    </div>
+    <fieldset class="voicebox">
+      <legend>Voz de Kiki</legend>
+      <div class="row">
+        <button type="button" id="p-kawaii" class="chip">Kawaii</button>
+        <button type="button" id="p-anime" class="chip">Anime</button>
+        <button type="button" id="p-normal" class="chip">Normal</button>
+      </div>
+      <label>Voz del celular <select id="s-voice"></select></label>
+      <label>Tono <input id="s-pitch" type="range" min="0.8" max="2" step="0.05" value="1.8"></label>
+      <label>Velocidad <input id="s-rate" type="range" min="0.8" max="1.5" step="0.05" value="1.15"></label>
+      <label class="check"><input id="s-sfx" type="checkbox" checked> Soniditos tiernos</label>
+      <button type="button" id="s-test" class="primary">Probar voz</button>
+    </fieldset>
+    <button type="button" id="s-reset" class="ghost">Borrar memoria</button>
     <p id="s-msg" class="note"></p>
     <button id="s-save" class="primary">Guardar</button>
   </form>
@@ -82,6 +91,6 @@
   </form>
 </dialog>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

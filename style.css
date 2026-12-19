@@ -100,3 +100,14 @@ dialog .ghost{background:transparent}
 /* navegadores sin <dialog> */
 dialog:not([open]){display:none}
 dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content;z-index:10}
+
+/* voz de Kiki */
+.voicebox{border:2.5px solid var(--ink);border-radius:16px;padding:8px 12px 12px;margin:12px 0;background:#fff8ef}
+.voicebox legend{font-weight:800;padding:0 6px}
+.voicebox label{margin:8px 0}
+.voicebox .chip{background:#ffd9e4;flex:1}
+dialog select{font:inherit;font-size:16px;padding:10px;border:2.5px solid var(--ink);border-radius:12px;background:#fff;width:100%}
+dialog label.check{display:flex;align-items:center;gap:10px}
+dialog label.check input{width:22px;height:22px;accent-color:var(--pink)}
+dialog input[type=range]{width:100%;accent-color:var(--pink)}
+#s-reset{width:100%}

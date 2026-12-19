@@ -13,7 +13,7 @@ const KEY = "kiki-v1";
 // ---------- estado guardado ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 let S = Object.assign({
-  name: "", birth: "", apiKey: "", pin: "", pitch: 1.5,
+  name: "", birth: "", apiKey: "", pin: "", pitch: 1.85, rate: 1.15, voiceURI: "", sfx: true,
   food: 80, joy: 80, energy: 80, asleep: false, last: Date.now(),
   history: [], bdayShown: ""
 }, load());
@@ -83,24 +83,66 @@ function say(text, who = "kiki") {
 function hideBubbleLater(ms = 9000) { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => $("bubble").className = "", ms); }
 
 // ---------- voz de Kiki ----------
-let voice;
-function pickVoice() {
-  const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("es"));
-  voice = vs.find(v => /es[-_](mx|us|419)/i.test(v.lang) && /female|mujer|paulina|sabina|google/i.test(v.name))
+const PRESETS = { kawaii: { pitch: 1.85, rate: 1.15 }, anime: { pitch: 1.6, rate: 1.25 }, normal: { pitch: 1.2, rate: 1.0 } };
+const hasTTS = "speechSynthesis" in window;
+const esVoices = () => hasTTS ? speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang)) : [];
+function autoVoice(vs) {
+  return vs.find(v => /es[-_](mx|us|419)/i.test(v.lang) && /female|mujer|paulina|sabina|google/i.test(v.name))
     || vs.find(v => /es[-_](mx|us|419)/i.test(v.lang)) || vs[0];
 }
-if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-const noEmoji = t => t.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "").replace(/\*|_|#/g, "");
-function speak(text, after) {
-  if (!("speechSynthesis" in window)) { after?.(); return; }
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(noEmoji(text));
-  u.lang = voice?.lang || "es-MX"; if (voice) u.voice = voice;
-  u.pitch = +S.pitch || 1.5; u.rate = 1.05;
-  u.onstart = () => setMood("talk");
-  u.onend = u.onerror = () => { after?.(); };
-  speechSynthesis.speak(u);
+function currentVoice(uri = S.voiceURI) { const vs = esVoices(); return vs.find(v => v.voiceURI === uri) || autoVoice(vs); }
+function fillVoices() {
+  const sel = $("s-voice"); if (!sel) return;
+  const vs = esVoices(), cur = $("s-voice").value || S.voiceURI;
+  sel.innerHTML = "";
+  const auto = document.createElement("option"); auto.value = ""; auto.textContent = "Automática"; sel.append(auto);
+  vs.forEach(v => { const o = document.createElement("option"); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.append(o); });
+  sel.value = vs.some(v => v.voiceURI === cur) ? cur : "";
 }
+if (hasTTS) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = fillVoices; }
+const noEmoji = t => t.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "").replace(/\*|_|#/g, "");
+function speak(text, after, o = {}) {
+  if (!hasTTS) { after && after(); return; }
+  speechSynthesis.cancel();
+  const go = () => {
+    const u = new SpeechSynthesisUtterance(noEmoji(text));
+    const v = currentVoice(o.voiceURI !== undefined ? o.voiceURI : S.voiceURI);
+    u.lang = v ? v.lang : "es-MX"; if (v) u.voice = v;
+    u.pitch = +(o.pitch || S.pitch) || 1.8; u.rate = +(o.rate || S.rate) || 1.15;
+    u.onstart = () => setMood("talk");
+    u.onend = u.onerror = () => { after && after(); };
+    speechSynthesis.speak(u);
+  };
+  if (o.sfx !== false && S.sfx) { sfx("talk"); setTimeout(go, 260); } else go();
+}
+
+// ---------- soniditos (hechos por el navegador, sin archivos) ----------
+let ac;
+function audio() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); } catch { ac = null; }
+  return ac;
+}
+addEventListener("pointerdown", audio, { once: true });
+function tone(f1, f2, t0, dur, type = "sine", vol = 0.18) {
+  const a = audio(); if (!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0;
+  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const SFX = {
+  talk: () => { tone(900, 1500, 0, 0.08, "triangle"); tone(1100, 1800, 0.1, 0.09, "triangle"); },
+  listen: () => tone(420, 980, 0, 0.18),
+  done: () => tone(980, 620, 0, 0.12),
+  eat: () => { tone(320, 210, 0, 0.09, "square", 0.08); tone(320, 210, 0.15, 0.09, "square", 0.08); tone(360, 240, 0.3, 0.1, "square", 0.08); },
+  love: () => [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, f * 1.01, i * 0.08, 0.16)),
+  sleep: () => { tone(820, 520, 0, 0.35); tone(620, 300, 0.35, 0.5, "sine", 0.12); },
+  wake: () => [523, 784, 1047].forEach((f, i) => tone(f, f * 1.02, i * 0.09, 0.14, "triangle")),
+  sad: () => tone(620, 380, 0, 0.4, "triangle", 0.12),
+  surprise: () => tone(500, 1700, 0, 0.14, "triangle"),
+  party: () => [784, 988, 1175, 1568, 1175, 1568].forEach((f, i) => tone(f, f, i * 0.09, 0.13, "triangle"))
+};
+function sfx(name) { if (S.sfx && SFX[name]) try { SFX[name](); } catch {} }
 
 // ---------- cerebro (Claude) ----------
 function systemPrompt() {
@@ -178,7 +220,7 @@ async function ask(text) {
     else if (st === 429) msg = "Estoy un poquito mareada de tanto hablar. ¡Espérame un ratito!";
     else if (st === 400 && /credit|billing|balance/i.test(txt)) msg = "Se me acabaron las galletas de energía. Papá tiene que recargar mi cuenta.";
     else if (!st || (Anthropic && e instanceof Anthropic.APIConnectionError)) msg = "No tengo internet. ¿Revisas el wifi o los datos?";
-    say(msg); setMood("sad", 2500); speak(msg); hideBubbleLater();
+    say(msg); setMood("sad", 2500); sfx("sad"); speak(msg, null, { sfx: false }); hideBubbleLater();
   } finally { busy = false; }
 }
 
@@ -219,7 +261,7 @@ function listen() {
   rec = new SR();
   rec.lang = "es-MX"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
   let finalText = "";
-  rec.onstart = () => { listening = true; setMood("listen"); say("Te escucho…", "me"); $("hint").textContent = "Toca otra vez cuando termines"; };
+  rec.onstart = () => { listening = true; sfx("listen"); setMood("listen"); say("Te escucho…", "me"); $("hint").textContent = "Toca otra vez cuando termines"; };
   rec.onresult = ev => {
     let t = "";
     for (const r of ev.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
@@ -230,7 +272,7 @@ function listen() {
     else if (ev.error === "no-speech") say("No te escuché… ¿me hablas otra vez?");
   };
   rec.onend = () => {
-    listening = false; $("hint").textContent = "Toca a Kiki para hablarle";
+    listening = false; sfx("done"); $("hint").textContent = "Toca a Kiki para hablarle";
     if (finalText) ask(finalText); else { setMood(S.asleep ? "sleep" : "idle"); hideBubbleLater(4000); }
   };
   try { rec.start(); } catch { listening = false; }
@@ -247,12 +289,12 @@ function feed(kind) {
   tick();
   if (S.food >= 98) { const t = "¡Ya estoy llenita! Si como más voy a rodar como pelota."; say(t); setMood("surprised", 1500); speak(t, hideBubbleLater); return; }
   S.food = clamp(S.food + 25); S.joy = clamp(S.joy + 5); S.asleep = false; save(); drawBars();
-  const t = pick(FOOD[kind]); say(t); setMood("happy", 1500); burst(["💗", "✨"], 4);
+  const t = pick(FOOD[kind]); sfx("eat"); say(t); setMood("happy", 1500); burst(["💗", "✨"], 4);
   speak(t, () => { setMood("idle"); hideBubbleLater(); });
 }
 function pat() {
   tick();
-  S.joy = clamp(S.joy + 12); save(); drawBars();
+  S.joy = clamp(S.joy + 12); save(); drawBars(); sfx("love");
   const t = pick(["¡Jiji, me haces cosquillas!", "¡Kawaii! Te quiero mucho.", "Nya~ más mimos, porfa.", "¡Eres la mejor dueña del mundo!"]);
   say(t); setMood("happy", 1500); burst(["💗", "💖", "💕"], 7);
   speak(t, () => { setMood(S.asleep ? "sleep" : "idle"); hideBubbleLater(); });
@@ -261,9 +303,10 @@ function toggleSleep() {
   tick();
   S.asleep = !S.asleep; save(); drawBars();
   const t = S.asleep ? "Oyasumi… buenas noches. Zzz…" : "¡Ohayo! Ya me desperté.";
+  sfx(S.asleep ? "sleep" : "wake");
   say(t); setMood(S.asleep ? "sleep" : "happy", S.asleep ? 0 : 1400);
   if (S.asleep) burst(["💤", "⭐"], 4);
-  speak(t, hideBubbleLater);
+  speak(t, hideBubbleLater, { sfx: false });
 }
 
 // ---------- cumpleaños ----------
@@ -283,7 +326,7 @@ function birthdayCheck() {
   const d = new Date(), stamp = d.toDateString();
   if (!isBirthday(d) || S.bdayShown === stamp) return false;
   S.bdayShown = stamp; save();
-  confetti(); burst(["🎂", "🎉", "💗", "✨"], 8); setMood("happy", 2000);
+  confetti(); sfx("party"); burst(["🎂", "🎉", "💗", "✨"], 8); setMood("happy", 2000);
   const t = `¡Tanjōbi omedetō, ${S.name}! ¡Feliz cumpleaños número ${ageNow(d)}! Soy Kiki y desde hoy vivo aquí contigo. Tócame cuando quieras platicar.`;
   say(t); speak(t, () => { setMood("idle"); hideBubbleLater(12000); });
   return true;
@@ -294,11 +337,14 @@ const openDlg = d => { if (d.showModal) d.showModal(); else d.setAttribute("open
 const closeDlg = d => { if (d.close) d.close(); else d.removeAttribute("open"); };
 function openSetup() {
   $("s-name").value = S.name; $("s-birth").value = S.birth || ""; $("s-key").value = ""; $("s-key").placeholder = S.apiKey ? "Ya guardada (deja vacío para no cambiar)" : "sk-ant-…";
-  $("s-pin").value = S.pin; $("s-pitch").value = S.pitch;
+  $("s-pin").value = S.pin; $("s-pitch").value = S.pitch; $("s-rate").value = S.rate; $("s-sfx").checked = S.sfx;
+  $("s-voice").value = ""; fillVoices(); $("s-voice").value = S.voiceURI || "";
   $("s-msg").textContent = "";
   openDlg($("setup"));
 }
-$("s-test").onclick = () => { S.pitch = +$("s-pitch").value; speak("¡Holi! Soy Kiki. ¿Así está bien mi voz?"); };
+const formVoice = () => ({ pitch: +$("s-pitch").value, rate: +$("s-rate").value, voiceURI: $("s-voice").value });
+$("s-test").onclick = () => { const sv = S.sfx; S.sfx = $("s-sfx").checked; speak("¡Holi! Soy Kiki, nya. ¿Te gusta mi voz? ¡Sugoi!", null, formVoice()); S.sfx = sv; };
+for (const k of Object.keys(PRESETS)) $("p-" + k).onclick = () => { $("s-pitch").value = PRESETS[k].pitch; $("s-rate").value = PRESETS[k].rate; $("s-test").click(); };
 $("s-reset").onclick = () => { S.history = []; save(); $("s-msg").textContent = "Listo: Kiki olvidó las pláticas anteriores."; };
 $("setupForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -307,7 +353,7 @@ $("setupForm").addEventListener("submit", e => {
   if (!/^\d{4}$/.test($("s-pin").value)) { $("s-msg").textContent = "El PIN debe ser de 4 números."; return; }
   S.name = $("s-name").value.trim(); S.birth = $("s-birth").value;
   if (key) S.apiKey = key;
-  S.pin = $("s-pin").value; S.pitch = +$("s-pitch").value;
+  S.pin = $("s-pin").value; Object.assign(S, formVoice()); S.sfx = $("s-sfx").checked;
   save();
   closeDlg($("setup"));
   start();
