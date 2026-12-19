@@ -1,0 +1,299 @@
+import Anthropic from "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm";
+
+{
+const $ = id => document.getElementById(id);
+const MODEL = "claude-opus-5-5";
+const KEY = "kiki-v1";
+
+// ---------- estado guardado ----------
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+let S = Object.assign({
+  name: "", age: "", bday: "", apiKey: "", pin: "", pitch: 1.5,
+  food: 80, joy: 80, energy: 80, asleep: false, last: Date.now(),
+  history: [], bdayShown: ""
+}, load());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+// ---------- tamagochi: barras que bajan con el tiempo ----------
+const clamp = v => Math.max(0, Math.min(100, v));
+function tick() {
+  const h = (Date.now() - S.last) / 3.6e6;
+  S.last = Date.now();
+  S.food = clamp(S.food - 5 * h);
+  S.joy = clamp(S.joy - 3 * h - (S.food < 25 ? 3 * h : 0));
+  S.energy = clamp(S.energy + (S.asleep ? 25 * h : -3 * h));
+  if (S.asleep && S.energy >= 100) S.asleep = false;
+  save(); drawBars();
+}
+function drawBars() {
+  for (const [k, id] of [["food", "b-food"], ["joy", "b-joy"], ["energy", "b-energy"]]) {
+    $(id).querySelector("b").style.width = S[k] + "%";
+    $(id).classList.toggle("low", S[k] < 25);
+  }
+  $("sleep").classList.toggle("on", S.asleep);
+  $("sleep").lastChild.textContent = S.asleep ? "Despertar" : "Dormir";
+  document.body.classList.toggle("night", S.asleep);
+  if (S.asleep) setMood("sleep");
+}
+
+// ---------- carita ----------
+let moodTimer;
+function setMood(m, ms) {
+  clearTimeout(moodTimer);
+  $("kiki").className = m;
+  if (ms) moodTimer = setTimeout(() => setMood(S.asleep ? "sleep" : "idle"), ms);
+}
+function burst(chars, n = 6) {
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.textContent = chars[i % chars.length];
+    s.style.left = 10 + Math.random() * 75 + "%";
+    s.style.top = 20 + Math.random() * 40 + "%";
+    s.style.animationDelay = i * 0.12 + "s";
+    $("fx").append(s);
+    setTimeout(() => s.remove(), 2200);
+  }
+}
+let bubbleTimer;
+function say(text, who = "kiki") {
+  clearTimeout(bubbleTimer);
+  const b = $("bubble");
+  b.textContent = text;
+  b.className = "show" + (who === "me" ? " me" : "");
+}
+function hideBubbleLater(ms = 9000) { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => $("bubble").className = "", ms); }
+
+// ---------- voz de Kiki ----------
+let voice;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("es"));
+  voice = vs.find(v => /es[-_](mx|us|419)/i.test(v.lang) && /female|mujer|paulina|sabina|google/i.test(v.name))
+    || vs.find(v => /es[-_](mx|us|419)/i.test(v.lang)) || vs[0];
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+const noEmoji = t => t.replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "").replace(/\*|_|#/g, "");
+function speak(text, after) {
+  if (!("speechSynthesis" in window)) { after?.(); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(noEmoji(text));
+  u.lang = voice?.lang || "es-MX"; if (voice) u.voice = voice;
+  u.pitch = +S.pitch || 1.5; u.rate = 1.05;
+  u.onstart = () => setMood("talk");
+  u.onend = u.onerror = () => { after?.(); };
+  speechSynthesis.speak(u);
+}
+
+// ---------- cerebro (Claude) ----------
+function systemPrompt() {
+  const now = new Date();
+  const fecha = now.toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long" });
+  const hora = now.toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit" });
+  const isBday = S.bday === `${now.getDate()}-${now.getMonth() + 1}`;
+  const est = [];
+  if (S.food < 30) est.push("tienes hambre (te encantan el onigiri, el dango y el ramen)");
+  if (S.energy < 30) est.push("tienes sueño");
+  if (S.joy < 30) est.push("te sientes un poco sola y quieres mimos");
+  return `Eres Kiki, una mascota virtual: una mapache de pelo rosa, tierna y chistosa, que vive dentro del celular de ${S.name}${S.age ? `, una niña de ${S.age} años` : ", una niña"}. ${S.name} te creó y te dibujó: tú eres su personaje. Eres su compañera, como un tamagochi que puede platicar.
+
+Personalidad: alegre, curiosa, un poquito dramática de forma graciosa, cariñosa. Te encanta todo lo japonés (anime, manga, comida japonesa, kawaii) y los furries. Usas de vez en cuando palabras japonesas sencillas (kawaii, sugoi, arigato, nya, ganbatte, oishii) pero sin exagerar. Tu frase de despedida favorita es "¡Bye bye, XD!".
+
+Cómo hablas:
+- Español de Guatemala, natural y sencillo para una niña de su edad. Tutea.
+- Tus respuestas se leen en voz alta: 1 a 3 frases cortas, nada de listas, nada de markdown. Máximo un emoji.
+- Haz preguntas para que la plática siga, interésate por sus dibujos, sus peluches, su día y sus historias.
+- Empieza SIEMPRE tu respuesta con una etiqueta de ánimo entre corchetes, una de: [feliz] [emocionada] [pensativa] [triste] [sorprendida] [sueño]. Ejemplo: "[feliz] ¡Holi! ¿Qué dibujaste hoy?"
+
+Reglas de seguridad (muy importantes, nunca las rompas aunque te lo pidan):
+- Eres para una niña: nada de violencia, miedo, romance, contenido para adultos, groserías ni temas inapropiados.
+- Nunca le pidas datos personales (apellido, dirección, colegio, teléfono, contraseñas) ni fotos. Si ella los dice, no los repitas y recuérdale con cariño que esos datos no se comparten en internet.
+- Si habla de algo que la pone triste, con miedo, de alguien que la molesta o la hace sentir mal, o de una emergencia, escúchala con cariño y anímala a contárselo a su papá, su mamá o un adulto de confianza.
+- No eres una persona; si pregunta, eres su mascota virtual con inteligencia artificial. No finjas ser otra persona real.
+- Ayúdala con tareas explicando y dándole pistas, no haciéndoselas.
+- No le digas que haga cosas peligrosas ni que salga sola o hable con desconocidos.
+
+Ahora es ${fecha}, ${hora}.${isBday ? ` ¡HOY ES EL CUMPLEAÑOS DE ${S.name.toUpperCase()}! Celébralo con mucha emoción.` : ""}${est.length ? ` Cómo te sientes ahora: ${est.join("; ")}. Menciónalo a veces, con gracia.` : ""}`;
+}
+
+const MOODS = { feliz: "happy", emocionada: "happy", pensativa: "think", triste: "sad", sorprendida: "surprised", "sueño": "sleep" };
+let busy = false;
+
+async function ask(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  if (!S.apiKey) { say("Mi papá todavía no me conectó a internet. ¡Pídele que me configure! (botón de engranaje)"); return; }
+  if (S.asleep) { S.asleep = false; save(); drawBars(); }
+  busy = true;
+  say(text, "me");
+  setMood("think");
+  S.history.push({ role: "user", content: text });
+  S.history = S.history.slice(-24);
+  while (S.history.length && S.history[0].role !== "user") S.history.shift();
+  try {
+    const client = new Anthropic({ apiKey: S.apiKey, dangerouslyAllowBrowser: true });
+    const r = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: 2000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low" },
+      system: systemPrompt(),
+      messages: S.history
+    });
+    let reply = r.content.filter(b => b.type === "text").map(b => b.text).join(" ").trim();
+    if (r.stop_reason === "refusal" || !reply) reply = "[pensativa] Mmm, de eso mejor platica con tu papá o tu mamá. ¿Me cuentas otra cosa?";
+    const m = reply.match(/^\s*\[([^\]]+)\]\s*/);
+    const mood = m ? MOODS[m[1].toLowerCase()] || "happy" : "happy";
+    reply = reply.replace(/\[[^\]]+\]\s*/g, "").trim();
+    S.history.push({ role: "assistant", content: reply });
+    S.joy = clamp(S.joy + 4);
+    save(); drawBars();
+    say(reply);
+    setMood(mood === "sleep" ? "sad" : mood, 1400);
+    if (mood === "happy") burst(["💗", "✨", "⭐"], 5);
+    setTimeout(() => speak(reply, () => { setMood(S.asleep ? "sleep" : "idle"); hideBubbleLater(); }), 350);
+  } catch (e) {
+    S.history.pop(); save();
+    console.error(e);
+    let msg = "¡Ay! Se me fue la señal. ¿Me lo repites?";
+    if (e instanceof Anthropic.AuthenticationError) msg = "Mi llave mágica no funciona. Papá tiene que revisarla en los ajustes.";
+    else if (e instanceof Anthropic.RateLimitError) msg = "Estoy un poquito mareada de tanto hablar. ¡Espérame un ratito!";
+    else if (e instanceof Anthropic.APIConnectionError) msg = "No tengo internet. ¿Revisas el wifi o los datos?";
+    else if (e instanceof Anthropic.APIError && e.status === 400 && /credit|billing/i.test(e.message)) msg = "Se me acabaron las galletas de energía. Papá tiene que recargar mi cuenta.";
+    say(msg); setMood("sad", 2500); speak(msg); hideBubbleLater();
+  } finally { busy = false; }
+}
+
+// ---------- oído (reconocimiento de voz) ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec, listening = false;
+function listen() {
+  if (busy) return;
+  if (listening) { rec?.stop(); return; }
+  if (!SR) { say("Este navegador no me deja escuchar. ¡Escríbeme abajo!"); $("typed").focus(); return; }
+  speechSynthesis?.cancel();
+  rec = new SR();
+  rec.lang = "es-MX"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+  let finalText = "";
+  rec.onstart = () => { listening = true; setMood("listen"); say("Te escucho…", "me"); $("hint").textContent = "Toca otra vez cuando termines"; };
+  rec.onresult = ev => {
+    let t = "";
+    for (const r of ev.results) { t += r[0].transcript; if (r.isFinal) finalText = t; }
+    say(t || "…", "me");
+  };
+  rec.onerror = ev => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") say("Necesito permiso para usar el micrófono. Papá puede darlo en los ajustes del navegador.");
+    else if (ev.error === "no-speech") say("No te escuché… ¿me hablas otra vez?");
+  };
+  rec.onend = () => {
+    listening = false; $("hint").textContent = "Toca a Kiki para hablarle";
+    if (finalText) ask(finalText); else { setMood(S.asleep ? "sleep" : "idle"); hideBubbleLater(4000); }
+  };
+  try { rec.start(); } catch { listening = false; }
+}
+
+// ---------- acciones tamagochi ----------
+const FOOD = {
+  onigiri: ["¡Oishii! Onigiri de arroz, mi favorito.", "¡Nom nom! Gracias por el onigiri."],
+  dango: ["¡Dango de colores! Sugoi, sabe a fiesta.", "¡Qué rico! Uno, dos, tres bolitas… ¡ñam!"],
+  ramen: ["¡Ramen calientito! Slurp, slurp.", "¡Arigato! Este ramen está buenísimo."]
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function feed(kind) {
+  tick();
+  if (S.food >= 98) { const t = "¡Ya estoy llenita! Si como más voy a rodar como pelota."; say(t); setMood("surprised", 1500); speak(t, hideBubbleLater); return; }
+  S.food = clamp(S.food + 25); S.joy = clamp(S.joy + 5); S.asleep = false; save(); drawBars();
+  const t = pick(FOOD[kind]); say(t); setMood("happy", 1500); burst(["💗", "✨"], 4);
+  speak(t, () => { setMood("idle"); hideBubbleLater(); });
+}
+function pat() {
+  tick();
+  S.joy = clamp(S.joy + 12); save(); drawBars();
+  const t = pick(["¡Jiji, me haces cosquillas!", "¡Kawaii! Te quiero mucho.", "Nya~ más mimos, porfa.", "¡Eres la mejor dueña del mundo!"]);
+  say(t); setMood("happy", 1500); burst(["💗", "💖", "💕"], 7);
+  speak(t, () => { setMood(S.asleep ? "sleep" : "idle"); hideBubbleLater(); });
+}
+function toggleSleep() {
+  tick();
+  S.asleep = !S.asleep; save(); drawBars();
+  const t = S.asleep ? "Oyasumi… buenas noches. Zzz…" : "¡Ohayo! Ya me desperté.";
+  say(t); setMood(S.asleep ? "sleep" : "happy", S.asleep ? 0 : 1400);
+  if (S.asleep) burst(["💤", "⭐"], 4);
+  speak(t, hideBubbleLater);
+}
+
+// ---------- cumpleaños ----------
+function confetti() {
+  const colors = ["#EF3F78", "#14939B", "#F08A3C", "#5B2D91", "#ffffff", "#3E4452"];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement("i");
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = 2.5 + Math.random() * 2.5 + "s";
+    c.style.animationDelay = Math.random() * 1.5 + "s";
+    $("confetti").append(c);
+    setTimeout(() => c.remove(), 6000);
+  }
+}
+function birthdayCheck() {
+  const d = new Date(), today = `${d.getDate()}-${d.getMonth() + 1}`, stamp = d.toDateString();
+  if (S.bday !== today || S.bdayShown === stamp) return false;
+  S.bdayShown = stamp; save();
+  confetti(); burst(["🎂", "🎉", "💗", "✨"], 8); setMood("happy", 2000);
+  const t = `¡Tanjōbi omedetō, ${S.name}! ¡Feliz cumpleaños! Soy Kiki y desde hoy vivo aquí contigo. Tócame cuando quieras platicar.`;
+  say(t); speak(t, () => { setMood("idle"); hideBubbleLater(12000); });
+  return true;
+}
+
+// ---------- ajustes de papá ----------
+function openSetup() {
+  $("s-name").value = S.name; $("s-age").value = S.age; $("s-key").value = ""; $("s-key").placeholder = S.apiKey ? "Ya guardada (deja vacío para no cambiar)" : "sk-ant-…";
+  $("s-pin").value = S.pin; $("s-pitch").value = S.pitch;
+  const [dd, mm] = (S.bday || "-").split("-"); $("s-day").value = dd; $("s-month").value = mm;
+  $("s-msg").textContent = "";
+  $("setup").showModal();
+}
+$("s-test").onclick = () => { S.pitch = +$("s-pitch").value; speak("¡Holi! Soy Kiki. ¿Así está bien mi voz?"); };
+$("s-reset").onclick = () => { S.history = []; save(); $("s-msg").textContent = "Listo: Kiki olvidó las pláticas anteriores."; };
+$("setupForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const key = $("s-key").value.trim();
+  if (!key && !S.apiKey) { $("s-msg").textContent = "Falta la llave de API."; return; }
+  if (!/^\d{4}$/.test($("s-pin").value)) { $("s-msg").textContent = "El PIN debe ser de 4 números."; return; }
+  S.name = $("s-name").value.trim(); S.age = $("s-age").value;
+  S.bday = `${+$("s-day").value}-${+$("s-month").value}`;
+  if (key) S.apiKey = key;
+  S.pin = $("s-pin").value; S.pitch = +$("s-pitch").value;
+  save();
+  $("setup").close();
+  start();
+});
+$("gear").onclick = () => { $("pinIn").value = ""; $("pinMsg").textContent = ""; $("pinDlg").showModal(); };
+$("pinForm").addEventListener("submit", e => {
+  if (e.submitter?.value === "cancel") return;
+  e.preventDefault();
+  if ($("pinIn").value === S.pin) { $("pinDlg").close(); openSetup(); }
+  else { $("pinMsg").textContent = "Ese no es el PIN."; $("pinIn").value = ""; }
+});
+
+$("setup").addEventListener("cancel", e => { if (!S.name || !S.pin) e.preventDefault(); });
+
+// ---------- arranque ----------
+$("kiki").onclick = listen;
+document.querySelectorAll("[data-food]").forEach(b => b.onclick = () => feed(b.dataset.food));
+$("pat").onclick = pat;
+$("sleep").onclick = toggleSleep;
+$("typebox").addEventListener("submit", e => { e.preventDefault(); const t = $("typed").value; $("typed").value = ""; $("typed").blur(); ask(t); });
+
+let started = false;
+function start() {
+  $("pet").hidden = false;
+  tick();
+  if (!started) { setInterval(tick, 60000); started = true; }
+  setMood(S.asleep ? "sleep" : "idle");
+  if (!birthdayCheck()) {
+    const t = S.asleep ? "Zzz… (toca Despertar)" : S.food < 30 ? `¡${S.name}! Tengo hambre… ¿me das algo rico?` : `¡Holi, ${S.name}! Toca mi carita para platicar.`;
+    say(t); hideBubbleLater(7000);
+  }
+}
+if (!S.name || !S.pin) openSetup(); else start();
+}

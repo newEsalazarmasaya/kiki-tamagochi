@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kiki</title>
+<meta name="theme-color" content="#EF3F78">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="pet" hidden>
+  <header>
+    <div class="bars">
+      <div class="bar" id="b-food"><span>Pancita</span><i><b></b></i></div>
+      <div class="bar" id="b-joy"><span>Felicidad</span><i><b></b></i></div>
+      <div class="bar" id="b-energy"><span>Energía</span><i><b></b></i></div>
+    </div>
+    <button id="gear" class="icon" aria-label="Ajustes de papá">
+      <svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 2.8h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.5 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.7h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.1-1.6Z"/></svg>
+    </button>
+  </header>
+
+  <section id="stage">
+    <div id="bubble" aria-live="polite"></div>
+    <button id="kiki" class="idle" aria-label="Toca a Kiki para hablarle">
+      <span class="ring"></span><span class="ring r2"></span>
+      <img src="kiki.webp" alt="Kiki" draggable="false">
+      <span id="fx"></span>
+    </button>
+    <p id="hint">Toca a Kiki para hablarle</p>
+  </section>
+
+  <nav id="actions">
+    <button data-food="onigiri"><em>🍙</em>Onigiri</button>
+    <button data-food="dango"><em>🍡</em>Dango</button>
+    <button data-food="ramen"><em>🍜</em>Ramen</button>
+    <button id="pat"><em>💗</em>Mimos</button>
+    <button id="sleep"><em>🌙</em>Dormir</button>
+  </nav>
+
+  <form id="typebox" autocomplete="off">
+    <input id="typed" placeholder="O escríbele a Kiki…" enterkeyhint="send">
+    <button class="icon" aria-label="Enviar">
+      <svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3 20.5 21 12 3 3.5l.01 6.6L15 12 3.01 13.9Z"/></svg>
+    </button>
+  </form>
+</main>
+
+<div id="confetti" aria-hidden="true"></div>
+
+<dialog id="setup">
+  <form id="setupForm" method="dialog">
+    <img src="kiki.webp" alt="" class="setupKiki">
+    <h1>Configurar a Kiki</h1>
+    <p class="note">Esta pantalla es solo para papá o mamá.</p>
+    <label>Nombre de su dueña <input id="s-name" required maxlength="30"></label>
+    <label>Edad <input id="s-age" type="number" min="3" max="18"></label>
+    <label>Cumpleaños (día y mes)
+      <span class="row"><input id="s-day" type="number" min="1" max="31" required placeholder="Día"><input id="s-month" type="number" min="1" max="12" required placeholder="Mes"></span>
+    </label>
+    <label>Llave de API de Claude <input id="s-key" type="password" placeholder="sk-ant-…" autocomplete="off"></label>
+    <label>PIN de papá (4 números) <input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
+    <label>Tono de voz de Kiki <input id="s-pitch" type="range" min="0.8" max="2" step="0.1" value="1.5"></label>
+    <div class="row">
+      <button type="button" id="s-test">Probar voz</button>
+      <button type="button" id="s-reset" class="ghost">Borrar memoria</button>
+    </div>
+    <p id="s-msg" class="note"></p>
+    <button id="s-save" class="primary">Guardar</button>
+  </form>
+</dialog>
+
+<dialog id="pinDlg">
+  <form id="pinForm" method="dialog">
+    <h2>PIN de papá</h2>
+    <input id="pinIn" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+    <p id="pinMsg" class="note"></p>
+    <div class="row"><button value="cancel" class="ghost">Cancelar</button><button id="pinOk" class="primary">Entrar</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

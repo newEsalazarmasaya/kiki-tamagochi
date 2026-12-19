@@ -1,0 +1,13 @@
+{
+  "name": "Kiki",
+  "short_name": "Kiki",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#FDE8CE",
+  "theme_color": "#EF3F78",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
