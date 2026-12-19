@@ -60,10 +60,7 @@
     <h1>Configurar a Kiki</h1>
     <p class="note">Esta pantalla es solo para papá o mamá.</p>
     <label>Nombre de su dueña <input id="s-name" required maxlength="30"></label>
-    <label>Edad <input id="s-age" type="number" min="3" max="18"></label>
-    <label>Cumpleaños (día y mes)
-      <span class="row"><input id="s-day" type="number" min="1" max="31" required placeholder="Día"><input id="s-month" type="number" min="1" max="12" required placeholder="Mes"></span>
-    </label>
+    <label>Fecha de nacimiento <input id="s-birth" type="date" required></label>
     <label>Llave de API de Claude <input id="s-key" type="password" placeholder="sk-ant-…" autocomplete="off"></label>
     <label>PIN de papá (4 números) <input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>
     <label>Tono de voz de Kiki <input id="s-pitch" type="range" min="0.8" max="2" step="0.1" value="1.5"></label>

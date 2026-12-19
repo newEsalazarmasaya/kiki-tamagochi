@@ -8,11 +8,25 @@ const KEY = "kiki-v1";
 // ---------- estado guardado ----------
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 let S = Object.assign({
-  name: "", age: "", bday: "", apiKey: "", pin: "", pitch: 1.5,
+  name: "", birth: "", apiKey: "", pin: "", pitch: 1.5,
   food: 80, joy: 80, energy: 80, asleep: false, last: Date.now(),
   history: [], bdayShown: ""
 }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+// fecha de nacimiento "AAAA-MM-DD" -> edad y cumpleaños
+const birthParts = () => /^\d{4}-\d{2}-\d{2}$/.test(S.birth) ? S.birth.split("-").map(Number) : null;
+function isBirthday(d = new Date()) { const b = birthParts(); return !!b && b[1] === d.getMonth() + 1 && b[2] === d.getDate(); }
+function ageNow(d = new Date()) {
+  const b = birthParts(); if (!b) return null;
+  let a = d.getFullYear() - b[0];
+  if (d.getMonth() + 1 < b[1] || (d.getMonth() + 1 === b[1] && d.getDate() < b[2])) a--;
+  return a;
+}
+function birthText() {
+  const b = birthParts(); if (!b) return "";
+  return new Date(b[0], b[1] - 1, b[2]).toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
+}
 
 // ---------- tamagochi: barras que bajan con el tiempo ----------
 const clamp = v => Math.max(0, Math.min(100, v));
@@ -88,12 +102,13 @@ function systemPrompt() {
   const now = new Date();
   const fecha = now.toLocaleDateString("es-GT", { weekday: "long", day: "numeric", month: "long" });
   const hora = now.toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit" });
-  const isBday = S.bday === `${now.getDate()}-${now.getMonth() + 1}`;
+  const isBday = isBirthday(now);
+  const age = ageNow(now);
   const est = [];
   if (S.food < 30) est.push("tienes hambre (te encantan el onigiri, el dango y el ramen)");
   if (S.energy < 30) est.push("tienes sueño");
   if (S.joy < 30) est.push("te sientes un poco sola y quieres mimos");
-  return `Eres Kiki, una mascota virtual: una mapache de pelo rosa, tierna y chistosa, que vive dentro del celular de ${S.name}${S.age ? `, una niña de ${S.age} años` : ", una niña"}. ${S.name} te creó y te dibujó: tú eres su personaje. Eres su compañera, como un tamagochi que puede platicar.
+  return `Eres Kiki, una mascota virtual: una mapache de pelo rosa, tierna y chistosa, que vive dentro del celular de ${S.name}${age ? `, una niña de ${age} años (nació el ${birthText()}; su cumpleaños es cada año ese día)` : ", una niña"}. ${S.name} te creó y te dibujó: tú eres su personaje. Eres su compañera, como un tamagochi que puede platicar.
 
 Personalidad: alegre, curiosa, un poquito dramática de forma graciosa, cariñosa. Te encanta todo lo japonés (anime, manga, comida japonesa, kawaii) y los furries. Usas de vez en cuando palabras japonesas sencillas (kawaii, sugoi, arigato, nya, ganbatte, oishii) pero sin exagerar. Tu frase de despedida favorita es "¡Bye bye, XD!".
 
@@ -235,20 +250,19 @@ function confetti() {
   }
 }
 function birthdayCheck() {
-  const d = new Date(), today = `${d.getDate()}-${d.getMonth() + 1}`, stamp = d.toDateString();
-  if (S.bday !== today || S.bdayShown === stamp) return false;
+  const d = new Date(), stamp = d.toDateString();
+  if (!isBirthday(d) || S.bdayShown === stamp) return false;
   S.bdayShown = stamp; save();
   confetti(); burst(["🎂", "🎉", "💗", "✨"], 8); setMood("happy", 2000);
-  const t = `¡Tanjōbi omedetō, ${S.name}! ¡Feliz cumpleaños! Soy Kiki y desde hoy vivo aquí contigo. Tócame cuando quieras platicar.`;
+  const t = `¡Tanjōbi omedetō, ${S.name}! ¡Feliz cumpleaños número ${ageNow(d)}! Soy Kiki y desde hoy vivo aquí contigo. Tócame cuando quieras platicar.`;
   say(t); speak(t, () => { setMood("idle"); hideBubbleLater(12000); });
   return true;
 }
 
 // ---------- ajustes de papá ----------
 function openSetup() {
-  $("s-name").value = S.name; $("s-age").value = S.age; $("s-key").value = ""; $("s-key").placeholder = S.apiKey ? "Ya guardada (deja vacío para no cambiar)" : "sk-ant-…";
+  $("s-name").value = S.name; $("s-birth").value = S.birth || ""; $("s-key").value = ""; $("s-key").placeholder = S.apiKey ? "Ya guardada (deja vacío para no cambiar)" : "sk-ant-…";
   $("s-pin").value = S.pin; $("s-pitch").value = S.pitch;
-  const [dd, mm] = (S.bday || "-").split("-"); $("s-day").value = dd; $("s-month").value = mm;
   $("s-msg").textContent = "";
   $("setup").showModal();
 }
@@ -259,8 +273,7 @@ $("setupForm").addEventListener("submit", e => {
   const key = $("s-key").value.trim();
   if (!key && !S.apiKey) { $("s-msg").textContent = "Falta la llave de API."; return; }
   if (!/^\d{4}$/.test($("s-pin").value)) { $("s-msg").textContent = "El PIN debe ser de 4 números."; return; }
-  S.name = $("s-name").value.trim(); S.age = $("s-age").value;
-  S.bday = `${+$("s-day").value}-${+$("s-month").value}`;
+  S.name = $("s-name").value.trim(); S.birth = $("s-birth").value;
   if (key) S.apiKey = key;
   S.pin = $("s-pin").value; S.pitch = +$("s-pitch").value;
   save();
@@ -275,7 +288,7 @@ $("pinForm").addEventListener("submit", e => {
   else { $("pinMsg").textContent = "Ese no es el PIN."; $("pinIn").value = ""; }
 });
 
-$("setup").addEventListener("cancel", e => { if (!S.name || !S.pin) e.preventDefault(); });
+$("setup").addEventListener("cancel", e => { if (!S.name || !S.pin || !birthParts()) e.preventDefault(); });
 
 // ---------- arranque ----------
 $("kiki").onclick = listen;
@@ -295,5 +308,5 @@ function start() {
     say(t); hideBubbleLater(7000);
   }
 }
-if (!S.name || !S.pin) openSetup(); else start();
+if (!S.name || !S.pin || !birthParts()) openSetup(); else start();
 }
