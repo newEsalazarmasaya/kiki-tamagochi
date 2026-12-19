@@ -1,6 +1,11 @@
-import Anthropic from "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm";
-
 {
+// El SDK se carga aparte: si un navegador viejo no lo entiende, la app igual arranca.
+const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm";
+let Anthropic, sdkTried = false;
+async function getSDK() {
+  if (!sdkTried) { sdkTried = true; try { Anthropic = (await import(SDK_URL)).default; } catch (e) { console.warn("SDK no cargó, uso HTTP directo", e); } }
+  return Anthropic;
+}
 const $ = id => document.getElementById(id);
 const MODEL = "claude-opus-5-5";
 const KEY = "kiki-v1";
@@ -144,11 +149,9 @@ async function ask(text) {
   S.history = S.history.slice(-24);
   while (S.history.length && S.history[0].role !== "user") S.history.shift();
   try {
-    const client = new Anthropic({ apiKey: S.apiKey, dangerouslyAllowBrowser: true });
-    const r = await client.beta.messages.create({
+    const r = await callClaude({
       model: MODEL,
       max_tokens: 2000,
-      betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       output_config: { effort: "low" },
       system: systemPrompt(),
@@ -169,13 +172,40 @@ async function ask(text) {
   } catch (e) {
     S.history.pop(); save();
     console.error(e);
+    const st = e && e.status, txt = String(e && e.message || "");
     let msg = "¡Ay! Se me fue la señal. ¿Me lo repites?";
-    if (e instanceof Anthropic.AuthenticationError) msg = "Mi llave mágica no funciona. Papá tiene que revisarla en los ajustes.";
-    else if (e instanceof Anthropic.RateLimitError) msg = "Estoy un poquito mareada de tanto hablar. ¡Espérame un ratito!";
-    else if (e instanceof Anthropic.APIConnectionError) msg = "No tengo internet. ¿Revisas el wifi o los datos?";
-    else if (e instanceof Anthropic.APIError && e.status === 400 && /credit|billing/i.test(e.message)) msg = "Se me acabaron las galletas de energía. Papá tiene que recargar mi cuenta.";
+    if (st === 401 || st === 403) msg = "Mi llave mágica no funciona. Papá tiene que revisarla en los ajustes.";
+    else if (st === 429) msg = "Estoy un poquito mareada de tanto hablar. ¡Espérame un ratito!";
+    else if (st === 400 && /credit|billing|balance/i.test(txt)) msg = "Se me acabaron las galletas de energía. Papá tiene que recargar mi cuenta.";
+    else if (!st || (Anthropic && e instanceof Anthropic.APIConnectionError)) msg = "No tengo internet. ¿Revisas el wifi o los datos?";
     say(msg); setMood("sad", 2500); speak(msg); hideBubbleLater();
   } finally { busy = false; }
+}
+
+// Llama a Claude con el SDK; si el navegador no pudo cargarlo, con HTTP directo (misma petición).
+async function callClaude(body) {
+  const A = await getSDK();
+  if (A) {
+    const client = new A({ apiKey: S.apiKey, dangerouslyAllowBrowser: true });
+    return client.beta.messages.create({ ...body, betas: ["server-side-fallback-2026-07-01"] });
+  }
+  let res;
+  try {
+    res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": S.apiKey,
+        "anthropic-version": "2026-10-21",
+        "anthropic-beta": "server-side-fallback-2026-07-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (e) { throw { status: 0, message: String(e) }; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw { status: res.status, message: (data.error && data.error.message) || res.statusText };
+  return data;
 }
 
 // ---------- oído (reconocimiento de voz) ----------
@@ -260,11 +290,13 @@ function birthdayCheck() {
 }
 
 // ---------- ajustes de papá ----------
+const openDlg = d => { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); };
+const closeDlg = d => { if (d.close) d.close(); else d.removeAttribute("open"); };
 function openSetup() {
   $("s-name").value = S.name; $("s-birth").value = S.birth || ""; $("s-key").value = ""; $("s-key").placeholder = S.apiKey ? "Ya guardada (deja vacío para no cambiar)" : "sk-ant-…";
   $("s-pin").value = S.pin; $("s-pitch").value = S.pitch;
   $("s-msg").textContent = "";
-  $("setup").showModal();
+  openDlg($("setup"));
 }
 $("s-test").onclick = () => { S.pitch = +$("s-pitch").value; speak("¡Holi! Soy Kiki. ¿Así está bien mi voz?"); };
 $("s-reset").onclick = () => { S.history = []; save(); $("s-msg").textContent = "Listo: Kiki olvidó las pláticas anteriores."; };
@@ -277,14 +309,14 @@ $("setupForm").addEventListener("submit", e => {
   if (key) S.apiKey = key;
   S.pin = $("s-pin").value; S.pitch = +$("s-pitch").value;
   save();
-  $("setup").close();
+  closeDlg($("setup"));
   start();
 });
-$("gear").onclick = () => { $("pinIn").value = ""; $("pinMsg").textContent = ""; $("pinDlg").showModal(); };
+$("gear").onclick = () => { $("pinIn").value = ""; $("pinMsg").textContent = ""; openDlg($("pinDlg")); };
 $("pinForm").addEventListener("submit", e => {
   if (e.submitter?.value === "cancel") return;
   e.preventDefault();
-  if ($("pinIn").value === S.pin) { $("pinDlg").close(); openSetup(); }
+  if ($("pinIn").value === S.pin) { closeDlg($("pinDlg")); openSetup(); }
   else { $("pinMsg").textContent = "Ese no es el PIN."; $("pinIn").value = ""; }
 });
 

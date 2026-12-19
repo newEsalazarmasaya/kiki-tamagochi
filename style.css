@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
 .icon{background:none;border:0;padding:10px;min-width:44px;min-height:44px;display:grid;place-items:center}
 
-#pet{height:100dvh;display:flex;flex-direction:column;
+#pet{height:100vh;height:100dvh;display:flex;flex-direction:column;
   padding:max(10px,env(safe-area-inset-top)) 14px max(10px,env(safe-area-inset-bottom))}
 #pet[hidden]{display:none}
 header{display:flex;align-items:center;gap:8px}
@@ -96,3 +96,7 @@ dialog .ghost{background:transparent}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
 
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* navegadores sin <dialog> */
+dialog:not([open]){display:none}
+dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content;z-index:10}
