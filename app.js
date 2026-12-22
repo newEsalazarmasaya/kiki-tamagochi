@@ -74,13 +74,31 @@ function burst(chars, n = 6) {
   }
 }
 let bubbleTimer;
+// Reparte el alto entre el globo y Kiki: si la respuesta es larga, Kiki se encoge
+// para que el texto se lea completo y los botones no se salgan de la pantalla.
+function fitStage() {
+  const st = $("stage"), b = $("bubble"), h = st.clientHeight;
+  if (!h) return;
+  const free = h - $("hint").offsetHeight - 24;
+  const minKiki = Math.min(130, free * 0.4);
+  st.style.setProperty("--bubble-max", Math.max(48, free - minKiki - 26) + "px");
+  const full = Math.min(innerWidth * 0.74, innerHeight * 0.46, 420);
+  st.style.setProperty("--kiki", Math.floor(Math.max(minKiki, Math.min(full, free - b.offsetHeight))) + "px");
+}
+addEventListener("resize", fitStage);
+if (document.fonts) document.fonts.ready.then(fitStage);
 function say(text, who = "kiki") {
   clearTimeout(bubbleTimer);
   const b = $("bubble");
-  b.textContent = text;
-  b.className = "show" + (who === "me" ? " me" : "");
+  $("bubbleText").textContent = text;
+  $("bubbleText").scrollTop = 0;
+  b.className = "show" + (who === "me" ? " me" : "") + (text.length > 130 ? " long" : "");
+  fitStage();
 }
-function hideBubbleLater(ms = 9000) { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => $("bubble").className = "", ms); }
+function hideBubbleLater(ms = 9000) { clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => {
+  $("bubble").classList.remove("show");
+  bubbleTimer = setTimeout(() => { $("bubbleText").textContent = ""; $("bubble").className = ""; fitStage(); }, 300);
+}, ms); }
 
 // ---------- voz de Kiki ----------
 const PRESETS = { kawaii: { pitch: 1.85, rate: 1.15 }, anime: { pitch: 1.6, rate: 1.25 }, normal: { pitch: 1.2, rate: 1.0 } };
