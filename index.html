@@ -10,9 +10,22 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="kiki-estilo.css?v=1">
 </head>
 <body>
+
+<div id="boot" style="position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;font-weight:800">
+  <span>Kiki está despertando…</span>
+  <button type="button" id="bootRetry" hidden style="padding:12px 20px;border:3px solid #2B2B2B;border-radius:22px;background:#fff;font-weight:800">Intentar otra vez</button>
+</div>
+<script>
+  // Si la app no arranca en 8 s (mala señal), ofrece recargar en vez de quedar en blanco.
+  setTimeout(function () { var b = document.getElementById("bootRetry"); if (b) b.hidden = false; }, 8000);
+  document.getElementById("bootRetry").onclick = function () {
+    var n = /navidad=(24|25)/.exec(location.search);
+    location.replace(location.pathname + "?r=" + Date.now() + (n ? "&" + n[0] : ""));
+  };
+</script>
 
 <main id="pet" hidden>
   <header>
@@ -150,6 +163,6 @@
   </form>
 </dialog>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="kiki-app.js?v=1"></script>
 </body>
 </html>
