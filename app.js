@@ -15,7 +15,7 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 let S = Object.assign({
   name: "", birth: "", apiKey: "", pin: "", pitch: 1.85, rate: 1.15, voiceURI: "", sfx: true,
   food: 80, joy: 80, energy: 80, asleep: false, last: Date.now(),
-  history: [], bdayShown: ""
+  history: [], bdayShown: "", xmasShown: ""
 }, load());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -31,6 +31,14 @@ function ageNow(d = new Date()) {
 function birthText() {
   const b = birthParts(); if (!b) return "";
   return new Date(b[0], b[1] - 1, b[2]).toLocaleDateString("es-GT", { day: "numeric", month: "long", year: "numeric" });
+}
+
+// ---------- Navidad: 24 o 25 si toca, 0 el resto del año ----------
+// Para verla otro día: abrir la página con ?navidad=24 o ?navidad=25
+const xmasTest = +(/[?&]navidad=(24|25)/.exec(location.search) || [])[1] || 0;
+function xmasDay(d = new Date()) {
+  if (xmasTest) return xmasTest;
+  return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25) ? d.getDate() : 0;
 }
 
 // ---------- tamagochi: barras que bajan con el tiempo ----------
@@ -79,7 +87,7 @@ let bubbleTimer;
 function fitStage() {
   const st = $("stage"), b = $("bubble"), h = st.clientHeight;
   if (!h) return;
-  const free = h - $("hint").offsetHeight - 24;
+  const free = h - $("hint").offsetHeight - 24 - (xmasDay() ? $("xmasRow").offsetHeight + $("countdown").offsetHeight + 20 : 0);
   const minKiki = Math.min(130, free * 0.4);
   st.style.setProperty("--bubble-max", Math.max(48, free - minKiki - 26) + "px");
   const full = Math.min(innerWidth * 0.74, innerHeight * 0.46, 420);
@@ -158,6 +166,7 @@ const SFX = {
   wake: () => [523, 784, 1047].forEach((f, i) => tone(f, f * 1.02, i * 0.09, 0.14, "triangle")),
   sad: () => tone(620, 380, 0, 0.4, "triangle", 0.12),
   surprise: () => tone(500, 1700, 0, 0.14, "triangle"),
+  xmas: () => [659, 659, 659, 659, 659, 659, 659, 784, 523, 587, 659].forEach((f, i) => tone(f, f, [0, .17, .34, .68, .85, 1.02, 1.36, 1.53, 1.7, 1.95, 2.04][i], 0.15, "triangle")),
   party: () => [784, 988, 1175, 1568, 1175, 1568].forEach((f, i) => tone(f, f, i * 0.09, 0.13, "triangle"))
 };
 function sfx(name) { if (S.sfx && SFX[name]) try { SFX[name](); } catch {} }
@@ -192,7 +201,7 @@ Reglas de seguridad (muy importantes, nunca las rompas aunque te lo pidan):
 - No eres una persona; si pregunta, eres su mascota virtual con inteligencia artificial. No finjas ser otra persona real.
 - Ayúdala con tareas explicando y dándole pistas, no haciéndoselas.
 - No le digas que haga cosas peligrosas ni que salga sola o hable con desconocidos.`;
-  const ahora = `Ahora es ${fecha}, ${hora}.${isBday ? ` ¡HOY ES EL CUMPLEAÑOS DE ${S.name.toUpperCase()}! Celébralo con mucha emoción.` : ""}${est.length ? ` Cómo te sientes ahora: ${est.join("; ")}. Menciónalo a veces, con gracia.` : ""}`;
+  const ahora = `Ahora es ${fecha}, ${hora}.${isBday ? ` ¡HOY ES EL CUMPLEAÑOS DE ${S.name.toUpperCase()}! Celébralo con mucha emoción.` : ""}${xmasPrompt()}${est.length ? ` Cómo te sientes ahora: ${est.join("; ")}. Menciónalo a veces, con gracia.` : ""}`;
   return [
     { type: "text", text: fijo, cache_control: { type: "ephemeral" } },
     { type: "text", text: ahora }
@@ -305,6 +314,7 @@ function listen() {
 const FOOD = {
   onigiri: ["¡Oishii! Onigiri de arroz, mi favorito.", "¡Nom nom! Gracias por el onigiri."],
   dango: ["¡Dango de colores! Sugoi, sabe a fiesta.", "¡Qué rico! Uno, dos, tres bolitas… ¡ñam!"],
+  galleta: ["¡Galletita navideña! Sabe a canela y a abrazo.", "¡Oishii! Le guardo una a Santa… bueno, media."],
   ramen: ["¡Ramen calientito! Slurp, slurp.", "¡Arigato! Este ramen está buenísimo."]
 };
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -355,6 +365,93 @@ function birthdayCheck() {
   return true;
 }
 
+// ---------- Navidad ----------
+function xmasPrompt() {
+  const x = xmasDay(); if (!x) return "";
+  return ` ¡Hoy es ${x === 24 ? "Nochebuena" : "Navidad"}! Llevas gorrito navideño y estás muy alegre. Su papá te ayudó a prepararle una sorpresa con un regalo, luces y un arbolito. Si habla de su familia, celébralos a todos con cariño, sin comparar ni preguntar con quién pasa las fiestas.`;
+}
+function xmasMessage() {
+  const n = S.name;
+  if (xmasDay() === 25) return `¡Feliz Navidad, ${n}! 🎄 ¡Ya es veinticinco! Hoy quiero recordarte algo importante: eres una niña muy amada. Te ama tu papá, te ama tu mamá, te ama toda tu familia, y te amo yo. Que tu día esté lleno de abrazos, risas y cosas ricas. ¡Gracias por dibujarme! Tú eres mi regalo favorito.`;
+  const plan = new Date().getHours() < 15
+    ? "Hoy es un día muy bonito, y estoy feliz porque vas a almorzar en familia y a ver a tu papá."
+    : "Hoy es una noche muy bonita, y estoy feliz porque es un día para estar con personas que te quieren mucho.";
+  return `¡Feliz Navidad, ${n}! 🎄 ${plan} ¿Te cuento un secreto? Tu papá me ayudó a prepararte esta sorpresa, porque te ama muchísimo. Toda tu familia te ama, y yo también. ¡Gracias por dibujarme! Tú eres mi regalo favorito.`;
+}
+let xmasTimer, xmasTested = false;
+// Se llama siempre desde un toque: así el iPhone deja sonar la voz.
+function xmasShow() {
+  if (busy || listening) return;
+  clearTimeout(xmasTimer);
+  if (S.asleep) { S.asleep = false; save(); drawBars(); }
+  if (hasTTS) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
+  const t = xmasMessage();
+  confetti(); sfx("xmas"); burst(["🎄", "🎁", "💗", "✨"], 8); say(t); setMood("happy", 2000);
+  xmasTimer = setTimeout(() => {
+    if (busy || listening) return;
+    speak(t, () => { setMood("idle"); hideBubbleLater(20000); }, { sfx: false });
+  }, S.sfx ? 2300 : 300);
+}
+const xmasStamp = () => new Date().getFullYear() + "-" + xmasDay();
+// Pone o quita la decoración y muestra el regalo una vez por día. Devuelve true si hay regalo.
+function xmasCheck() {
+  const x = xmasDay(), was = document.body.classList.contains("xmas");
+  document.body.classList.toggle("xmas", !!x);
+  if (!x) { $("snow").textContent = ""; $("gift").hidden = $("tree").hidden = true; if (was) fitStage(); return false; }
+  if (!$("lights").firstChild) for (let i = 0; i < 14; i++) {
+    const l = document.createElement("i");
+    l.style.setProperty("--c", ["#EF3F78", "#ffd23f", "#2fc4cd", "#F08A3C"][i % 4]);
+    $("lights").append(l);
+  }
+  if (!$("snow").firstChild) for (let i = 0; i < 26; i++) {
+    const f = document.createElement("i"), z = 4 + Math.random() * 6, t = 8 + Math.random() * 9;
+    f.style.width = f.style.height = z + "px"; f.style.left = Math.random() * 100 + "%";
+    f.style.animationDuration = t + "s"; f.style.animationDelay = -Math.random() * t + "s";
+    $("snow").append(f);
+  }
+  const now = new Date(), min = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
+  $("countdown").textContent = x === 24 ? `⏰ Faltan ${min >= 60 ? Math.floor(min / 60) + " h " : ""}${min % 60} min para Navidad` : "";
+  if (!was) fitStage();
+  if ((xmasTest ? xmasTested : S.xmasShown === xmasStamp()) || busy || listening) return false;
+  $("giftTitle").textContent = x === 24 ? "Kiki te dejó un regalo" : "¡Ya es Navidad! Kiki te dejó otro regalo";
+  if ($("gift").hidden) { $("gift").classList.remove("open"); $("tree").hidden = true; $("gift").hidden = false; }
+  return true;
+}
+$("giftBox").onclick = () => {
+  if ($("gift").classList.contains("open")) return;
+  if (xmasTest) xmasTested = true; else { S.xmasShown = xmasStamp(); save(); } // la vista previa no gasta el regalo
+  $("gift").classList.add("open");
+  setTimeout(() => { $("gift").hidden = true; }, 900);
+  xmasShow();
+};
+$("xmasAgain").onclick = xmasShow;
+const TREE = [
+  "Tu imaginación es mágica: ¡de ahí nací yo!",
+  "Eres valiente, chistosa y muy, muy especial.",
+  "Hay muchas personas que sonríen solo de verte.",
+  "Tu papá está muy orgulloso de ti.",
+  "Cada dibujo tuyo hace el mundo más bonito.",
+  "Donde estés, siempre te acompaña el cariño de tu familia."
+];
+const balls = [...document.querySelectorAll(".ball")];
+balls.forEach((b, i) => b.onclick = () => {
+  b.classList.add("on"); sfx("love");
+  let t = TREE[i];
+  if (!$("tree").classList.contains("full") && balls.every(o => o.classList.contains("on"))) {
+    $("tree").classList.add("full"); confetti(); t += " ¡Y encendiste la estrella!";
+  }
+  $("treeMsg").textContent = t;
+  speak(t, () => setMood("idle"), { sfx: false });
+});
+$("treeOpen").onclick = () => {
+  if (busy || listening) return;
+  clearTimeout(xmasTimer); if (hasTTS) speechSynthesis.cancel();
+  balls.forEach(b => b.classList.remove("on")); $("tree").classList.remove("full");
+  $("treeMsg").textContent = "Toca las esferas para encenderlas";
+  $("tree").hidden = false; $("treeClose").focus();
+};
+$("treeClose").onclick = () => { if (hasTTS) speechSynthesis.cancel(); $("tree").hidden = true; $("treeOpen").focus(); };
+
 // ---------- ajustes de papá ----------
 const openDlg = d => { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); };
 const closeDlg = d => { if (d.close) d.close(); else d.removeAttribute("open"); };
@@ -402,9 +499,12 @@ let started = false;
 function start() {
   $("pet").hidden = false;
   tick();
-  if (!started) { setInterval(tick, 60000); started = true; }
+  if (!started) {
+    setInterval(tick, 60000); setInterval(xmasCheck, 15000); started = true;
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) xmasCheck(); });
+  }
   setMood(S.asleep ? "sleep" : "idle");
-  if (!birthdayCheck()) {
+  if (!xmasCheck() && !birthdayCheck()) {
     const t = S.asleep ? "Zzz… (toca Despertar)" : S.food < 30 ? `¡${S.name}! Tengo hambre… ¿me das algo rico?` : `¡Holi, ${S.name}! Toca mi carita para platicar.`;
     say(t); hideBubbleLater(7000);
   }

@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -26,20 +26,38 @@
     </button>
   </header>
 
+  <div id="lights" class="xm" aria-hidden="true"></div>
+
   <section id="stage">
     <div id="bubble"><div id="bubbleText" aria-live="polite"></div></div>
     <button id="kiki" class="idle" aria-label="Toca a Kiki para hablarle">
       <span class="ring"></span><span class="ring r2"></span>
-      <img src="kiki.webp" alt="Kiki" draggable="false">
+      <span class="body">
+        <img src="kiki.webp" alt="Kiki" draggable="false">
+        <svg id="hat" class="xm" viewBox="0 0 642 642" aria-hidden="true">
+          <g stroke="#1b1b1b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+            <path fill="#D3202F" d="M212 168C214 92 268 26 338 30c58 4 92 42 100 92-26-18-46-22-64-18 10 18 14 36 14 56Z"/>
+            <path fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="5" d="M244 128l34-52M266 134l46-72M296 134l40-60M330 126l22-34"/>
+            <rect fill="#fff" x="196" y="146" width="206" height="46" rx="23" transform="rotate(-3 299 169)"/>
+            <circle fill="#fff" cx="440" cy="128" r="25"/>
+          </g>
+        </svg>
+      </span>
       <span id="fx"></span>
     </button>
     <p id="hint">Toca a Kiki para hablarle</p>
+    <div id="xmasRow" class="xm">
+      <button type="button" id="xmasAgain">🎁 Repetir mensaje</button>
+      <button type="button" id="treeOpen">🎄 Arbolito</button>
+    </div>
+    <p id="countdown" class="xm"></p>
   </section>
 
   <nav id="actions">
     <button data-food="onigiri"><em>🍙</em>Onigiri</button>
     <button data-food="dango"><em>🍡</em>Dango</button>
     <button data-food="ramen"><em>🍜</em>Ramen</button>
+    <button data-food="galleta" class="xm"><em>🍪</em>Galleta</button>
     <button id="pat"><em>💗</em>Mimos</button>
     <button id="sleep"><em>🌙</em>Dormir</button>
   </nav>
@@ -51,6 +69,47 @@
     </button>
   </form>
 </main>
+
+<div id="snow" aria-hidden="true"></div>
+
+<div id="gift" class="over" hidden>
+  <p class="big" id="giftTitle"></p>
+  <button type="button" id="giftBox" aria-label="Abrir el regalo de Kiki">
+    <svg viewBox="0 0 240 240" aria-hidden="true">
+      <g stroke="#1b1b1b" stroke-width="7" stroke-linejoin="round">
+        <rect x="38" y="112" width="164" height="112" rx="10" fill="#EF3F78"/>
+        <rect x="104" y="112" width="32" height="112" fill="#FDE8CE"/>
+        <g class="lid"><rect x="24" y="78" width="192" height="42" rx="10" fill="#EF3F78"/>
+        <rect x="102" y="78" width="36" height="42" fill="#FDE8CE"/>
+        <path fill="#14939B" d="M120 76C96 20 40 22 48 52c6 22 44 26 72 24ZM120 76c24-56 80-54 72-24-6 22-44 26-72 24Z"/>
+        <circle cx="120" cy="72" r="13" fill="#14939B"/></g>
+      </g>
+    </svg>
+  </button>
+  <p class="big tap">¡Tócame!</p>
+</div>
+
+<div id="tree" class="over" role="dialog" aria-modal="true" aria-label="Arbolito de Kiki" hidden>
+  <p id="treeMsg" aria-live="polite"></p>
+  <div id="treeArt">
+    <svg viewBox="0 0 300 360" aria-hidden="true">
+      <g stroke="#1b1b1b" stroke-width="7" stroke-linejoin="round">
+        <rect x="128" y="300" width="44" height="48" fill="#8a5a3c"/>
+        <path fill="#2f8f5b" d="M150 168 258 306H42Z"/>
+        <path fill="#37a267" d="M150 104 236 226H64Z"/>
+        <path fill="#43b576" d="M150 48 210 146H90Z"/>
+        <path id="star" d="m150 8 11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3Z"/>
+      </g>
+    </svg>
+      <button type="button" class="ball" style="left:50%;top:31%;--c:#EF3F78" aria-label="Esfera 1"></button>
+      <button type="button" class="ball" style="left:37%;top:45%;--c:#F08A3C" aria-label="Esfera 2"></button>
+      <button type="button" class="ball" style="left:62%;top:49%;--c:#14939B" aria-label="Esfera 3"></button>
+      <button type="button" class="ball" style="left:29%;top:65%;--c:#5B2D91" aria-label="Esfera 4"></button>
+      <button type="button" class="ball" style="left:52%;top:66%;--c:#EF3F78" aria-label="Esfera 5"></button>
+      <button type="button" class="ball" style="left:73%;top:69%;--c:#F08A3C" aria-label="Esfera 6"></button>
+  </div>
+  <button type="button" id="treeClose">Volver con Kiki</button>
+</div>
 
 <div id="confetti" aria-hidden="true"></div>
 
@@ -91,6 +150,6 @@
   </form>
 </dialog>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
